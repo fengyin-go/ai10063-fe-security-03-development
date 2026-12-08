@@ -5,11 +5,15 @@
 """
 from __future__ import annotations
 
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.contract_ai import router as ai_router
 from app.config import settings
+from app.release_acceptance.router import ROOM_ROOT, router as release_room_router
 from app.routers import ROUTERS
 from app.store import store
 
@@ -23,6 +27,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 @app.get("/api/health")
 def health() -> dict[str, object]:
     """健康检查：确认服务已经监听、示例数据已经就绪。"""
@@ -34,6 +39,25 @@ def overview() -> dict[str, object]:
     """运营概览：把各业务模块的待处理量汇总成看板卡片。"""
     return store.overview()
 
+
+# 联合发布验收：反馈台静态目录与业务入口打包资产的联合交付与审核。
+app.include_router(release_room_router)
+
+# 线上文件集：激活时把版本目录原子切到 live/current，两个入口分别公开。
+# check_dir=False 使首次激活前服务仍可注册路由；current 预置为指向空目录的
+# 占位符号链接，因此激活前请求 /live/... 返回干净的 404 而不是 500；
+# 激活时 os.replace 原子替换该符号链接，无需重启即可访问新版本。
+live_root = ROOM_ROOT / "live"
+live_current = live_root / "current"
+live_placeholder = live_root / "_empty"
+live_placeholder.mkdir(parents=True, exist_ok=True)
+if not live_current.is_symlink() and not live_current.exists():
+    os.symlink("_empty", live_current)
+app.mount(
+    "/live",
+    StaticFiles(directory=str(live_current), html=True, check_dir=False),
+    name="live-static",
+)
 
 # 资源路由含 /api/{module}，必须放在 health / overview 之后注册，
 # 否则固定路径会被动态路径抢先匹配。

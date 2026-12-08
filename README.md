@@ -79,3 +79,10 @@ npm run dev
 ## 工作台使用
 
 分类器在本机用带标签的反馈样本构建 TF-IDF 向量，按余弦相似度寻找邻近样本。样本不足或类别分数接近时转人工复核，复核记录会进入后续预测。无需模型密钥。
+
+## 联合发布验收
+
+反馈台（`frontend/public/desk/` 静态目录）与业务入口（Vite 打包资产）走不同构建路径，
+由不同人员独立交付，在同一发布号下做联合预检与双通道审核：两份清单均合格才原子联合激活，
+含测试映射或打包失败的替换不得影响上一成功版本。接口、规则与端到端演练见
+[`backend/release_acceptance.md`](backend/release_acceptance.md)，一键演练：`make release-acceptance`。
